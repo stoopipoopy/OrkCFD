@@ -75,7 +75,7 @@ def make_window(qapp, make_document):
         from orkcfd.gui.main_window import MainWindow
 
         doc = document or make_document()
-        window = MainWindow(analyze=analyze, loader=lambda _path: doc)
+        window = MainWindow(analyze=analyze, loader=lambda _path: doc, frame_renderer=None)
         window.resize(1000, 700)
         window.show()
         qapp.processEvents()
@@ -214,7 +214,7 @@ def test_any_loader_exception_is_reported(qapp, make_analysis):
     def broken_loader(_path):
         raise RuntimeError("password-protected archive")
 
-    window = MainWindow(analyze=FakeAnalyze(make_analysis), loader=broken_loader)
+    window = MainWindow(analyze=FakeAnalyze(make_analysis), loader=broken_loader, frame_renderer=None)
     try:
         assert window.load_file("encrypted.ork") is False
         assert "password-protected archive" in window.last_error()
@@ -318,7 +318,7 @@ def test_real_whitetail_loads_and_lists_simulations(qapp, whitetail_path, tmp_pa
     pytest.importorskip("orkcfd.io")
     from orkcfd.gui.main_window import MainWindow
 
-    window = MainWindow()
+    window = MainWindow(frame_renderer=None)
     try:
         assert window.load_file(whitetail_path)
         assert len(window.current_document().simulations) == 2

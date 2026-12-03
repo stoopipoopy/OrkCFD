@@ -113,6 +113,7 @@ CD_CAPTION = "two reduced-order models; Δ is a method difference"
 METHOD_NOTE = "panel-method CFD with boundary-layer coupling · base wake modelled, not resolved"
 SCALING_NOTE = ("subsonic pattern scales with V∞ (compressibility via Prandtl–Glauert): compare the normalised "
                 "colorbar scale across times")
+LOCKED_SCALE_NOTE = "colour scale locked to the whole flight: the same colour is the same value at every time"
 
 
 # ---------------------------------------------------------------------------------------------- helpers

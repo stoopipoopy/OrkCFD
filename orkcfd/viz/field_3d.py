@@ -17,6 +17,7 @@ from orkcfd.viz.field_2d import (
     make_colouring,
 )
 from orkcfd.viz.field_common import crop_slice, field_values, mirror_half_plane, rescaled_view
+from orkcfd.viz.flight_scale import ColourScale
 
 MAX_SLICE_CELLS = (110, 44)          # (axial, radial) cells of the meridional slice drawn in 3D
 FEATURE_EDGE_COS = np.cos(np.radians(60.0))   # fin edges sharper than 60° are outlined
@@ -31,8 +32,10 @@ BODY_TITLE = "surface Cp + slice through a fin"
 CROSS_TITLE = "cross-flow slice at fins (looking forward)"
 
 
-def draw_field_3d(fig, result: FlowResult, quantity: str, display: FlowCondition | None = None) -> None:
-    """Left: 3D surface (Cp) + meridional slice (quantity); right: cross-flow slice (quantity)."""
+def draw_field_3d(fig, result: FlowResult, quantity: str, display: FlowCondition | None = None,
+                  scale: ColourScale | None = None) -> None:
+    """Left: 3D surface (Cp) + meridional slice (quantity); right: cross-flow slice (quantity).
+    `scale` locks the slice and surface colour limits (e.g. to the whole flight); None fits them to this frame."""
     quantity_style = style.get_quantity(quantity)
     fig.clear()
     fig.set_facecolor(style.FIGURE_FACE)
@@ -45,19 +48,21 @@ def draw_field_3d(fig, result: FlowResult, quantity: str, display: FlowCondition
     meridional = mirror_half_plane(meridional) if meridional is not None else None
     cross = view.slice("cross")
     slices = [s for s in (meridional, cross) if s is not None]
-    colouring = make_colouring(quantity_style, slices, view.condition, view.greyed)
-    _draw_body_view(fig, ax3d, result, meridional, colouring)
+    colouring = make_colouring(quantity_style, slices, view.condition, view.greyed, scale)
+    surface_norm = scale.surface_cp_norm() if scale is not None else None
+    _draw_body_view(fig, ax3d, result, meridional, colouring, surface_norm)
     _draw_cross_view(ax_cross, cross, colouring, view.greyed)
     if slices:
         add_colorbar(fig, ScalarMappable(norm=colouring.norm, cmap=colouring.cmap), ax_cross, colouring)
     fig.suptitle(view.title, fontsize=10, x=0.01, ha="left")
     if view.greyed:
         draw_greyed_overlay(ax_cross)
-    style.figure_note(fig, field_note(quantity_style))
+    style.figure_note(fig, field_note(quantity_style, scale))
 
 
 # ---------------------------------------------------------------------------------------------- 3D body view
-def _draw_body_view(fig, ax, result: FlowResult, meridional: FieldSlice | None, colouring: Colouring) -> None:
+def _draw_body_view(fig, ax, result: FlowResult, meridional: FieldSlice | None, colouring: Colouring,
+                    surface_norm=None) -> None:
     ax.set_axis_off()
     ax.set_title(BODY_TITLE, fontsize=9)
     mesh = result.surface_mesh
@@ -67,7 +72,7 @@ def _draw_body_view(fig, ax, result: FlowResult, meridional: FieldSlice | None, 
     fin_direction = fin_plane_direction(mesh)
     if meridional is not None:
         meridional = _crop_around_body(meridional, mesh, result.wake.length)
-    cp_norm = style.surface_cp_norm(mesh.cp)
+    cp_norm = surface_norm or style.surface_cp_norm(mesh.cp)
     ax.add_collection3d(_scene_collection(mesh, cp_norm, meridional, colouring, fin_direction))
     fin_segments = fin_outline_segments(mesh)
     if len(fin_segments):

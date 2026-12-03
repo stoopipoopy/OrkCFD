@@ -17,26 +17,29 @@ from pathlib import Path
 from typing import Callable, Hashable
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QGuiApplication, QIcon, QImage, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout,
-    QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QRadioButton, QScrollArea, QSplitter, QTabWidget,
-    QVBoxLayout, QWidget,
+    QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame, QGroupBox,
+    QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QRadioButton, QScrollArea, QSplitter,
+    QTabWidget, QVBoxLayout, QWidget,
 )
 
-from orkcfd.gui.flow_view import FieldRequest, FlowView
+from orkcfd.gui.flow_view import FlowView
+from orkcfd.gui.frame_cache import ExecutorFactory, FrameCache, process_pool
 from orkcfd.gui.panels import PANEL_CLASSES, AnalysisPanel
 from orkcfd.gui.timeline import TimelineWidget, format_readout
 from orkcfd.gui.worker import RunController, RunJob
 from orkcfd.model import AnalysisSettings, FlightAnalysis, OrkDocument
-from orkcfd.viz import QUANTITIES
+from orkcfd.viz import QUANTITIES, ColourScale, FieldRequest, field_request, flight_scale
 
 logger = logging.getLogger(__name__)
 
 ICON_PATH = Path(__file__).resolve().parents[2] / "assets" / "icon.svg"
 MODES = {"2d": "2D axisymmetric", "3d": "3D"}
 MAX_STORED_RESULTS = 16
-SLIDER_REDRAW_DELAY_MS = 30
+SLIDER_REDRAW_DELAY_MS = 30        # live drawing: wait for the slider to settle before redrawing
+PANEL_SETTLE_MS = 250              # smooth playback: the analysis tabs (slow to redraw) catch up when motion pauses
+RESIZE_SETTLE_MS = 400             # frames are re-rendered for a new view size once resizing pauses
 ABOUT_TEXT = (
     "<b>OrkCFD</b><br>Airflow over OpenRocket designs during the ascent.<br><br>"
     "Method: <b>panel-method CFD with boundary-layer coupling</b> (compressibility-corrected potential-flow panel "
@@ -88,22 +91,30 @@ def _motor_label(document: OrkDocument, config_id: str | None) -> str:
 
 
 class MainWindow(QMainWindow):
-    """The application window; `analyze` and `loader` can be replaced (tests) without touching the UI code."""
+    """The application window; `analyze` and `loader` can be replaced (tests) without touching the UI code.
+
+    `frame_renderer` creates the executor that pre-renders playback frames (None: always draw live).
+    """
 
     CLOSE_WAIT_MS = 10_000
 
     def __init__(self, analyze: Callable[..., FlightAnalysis] | None = None,
-                 loader: Callable[[str | Path], OrkDocument] | None = None, parent: QWidget | None = None) -> None:
+                 loader: Callable[[str | Path], OrkDocument] | None = None, parent: QWidget | None = None,
+                 frame_renderer: ExecutorFactory | None = process_pool) -> None:
         ensure_offscreen_fonts()
         super().__init__(parent)
         self._analyze = analyze or default_analyze
         self._loader = loader or default_loader
+        self._frame_renderer = frame_renderer
+        self._frames = FrameCache(frame_renderer or process_pool, self)
         self._load_serials = itertools.count(1)
         self._document: OrkDocument | None = None
         self._document_key: tuple | None = None
         self._solution_cache = None
         self._results: OrderedDict[Hashable, FlightAnalysis] = OrderedDict()
         self._displayed: FlightAnalysis | None = None
+        self._scale_cache_owner: FlightAnalysis | None = None
+        self._scale_cache: dict[str, ColourScale | None] = {}
         self._time = 0.0
         self._last_error: str | None = None
         self._close_when_idle = False
@@ -184,8 +195,11 @@ class MainWindow(QMainWindow):
         self._progress.setRange(0, 100)
         self._status = QLabel("Ready")
         self._status.setWordWrap(True)
+        self._frames_status = QLabel("")
+        self._frames_status.setWordWrap(True)
         layout.addWidget(self._progress)
         layout.addWidget(self._status)
+        layout.addWidget(self._frames_status)
         layout.addStretch(1)
         controls.setMaximumWidth(320)
         return controls
@@ -222,6 +236,17 @@ class MainWindow(QMainWindow):
         for name, quantity in QUANTITIES.items():
             self._quantity_combo.addItem(quantity.display_name, name)
         layout.addWidget(self._quantity_combo)
+        self._lock_scale_box = QCheckBox("Lock colour scale to whole flight")
+        self._lock_scale_box.setToolTip("On: one colour scale for the whole ascent, so colours compare across time.\n"
+                                        "Off: the colours stretch to fit each moment.")
+        self._lock_scale_box.setChecked(True)
+        layout.addWidget(self._lock_scale_box)
+        self._smooth_box = QCheckBox("Smooth playback (pre-render frames)")
+        self._smooth_box.setToolTip("On: every frame of the ascent is rendered once in the background, then scrubbing\n"
+                                    "and Play just show the images. Off: each moment is drawn live (pan/zoom tools).")
+        self._smooth_box.setChecked(self._frame_renderer is not None)
+        self._smooth_box.setEnabled(self._frame_renderer is not None)
+        layout.addWidget(self._smooth_box)
         return box
 
     def _build_steady_box(self) -> QGroupBox:
@@ -256,15 +281,19 @@ class MainWindow(QMainWindow):
         self._sim_combo.currentIndexChanged.connect(self._on_selection_changed)
         self._mode_group.buttonToggled.connect(self._on_mode_toggled)
         self._quantity_combo.currentIndexChanged.connect(self._render_field)
+        self._lock_scale_box.toggled.connect(self._render_field)
+        self._smooth_box.toggled.connect(self._render_field)
         self._steady_velocity.editingFinished.connect(self._on_selection_changed)
         self._steady_altitude.editingFinished.connect(self._on_selection_changed)
         self._run_button.clicked.connect(lambda: self.run_analysis())
         self._cancel_button.clicked.connect(self.cancel_analysis)
-        self._slider_timer = QTimer(self)
-        self._slider_timer.setSingleShot(True)
-        self._slider_timer.setInterval(SLIDER_REDRAW_DELAY_MS)
-        self._slider_timer.timeout.connect(lambda: self.set_time(self.timeline.time()))
-        self.timeline.time_changed.connect(lambda _t: self._slider_timer.start())
+        self._slider_timer = self._single_shot(SLIDER_REDRAW_DELAY_MS, lambda: self.set_time(self.timeline.time()))
+        self._panel_timer = self._single_shot(PANEL_SETTLE_MS, self._update_panels)
+        self._resize_timer = self._single_shot(RESIZE_SETTLE_MS, self._render_field)
+        self.timeline.time_changed.connect(self._on_timeline_moved)
+        self.flow_view.zoom_changed.connect(self._render_field)
+        self.flow_view.resized.connect(self._resize_timer.start)
+        self._frames.progress.connect(self._on_frames_progress)
         for panel in self.panels:
             if hasattr(panel, "time_requested"):
                 panel.time_requested.connect(self.set_time)
@@ -274,6 +303,13 @@ class MainWindow(QMainWindow):
         self._runs.cancelled.connect(self._on_run_cancelled)
         self._runs.busy_changed.connect(self._on_busy_changed)
         self._runs.idle.connect(self._on_idle)
+
+    def _single_shot(self, interval_ms: int, slot) -> QTimer:
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.setInterval(interval_ms)
+        timer.timeout.connect(slot)
+        return timer
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 (Qt override)
         """Keep the window resizable down to 800x500 so exported screenshots get the exact requested size."""
@@ -351,16 +387,9 @@ class MainWindow(QMainWindow):
 
         Non-finite times (NaN, ±inf) are ignored.
         """
-        if not math.isfinite(t):
-            logger.warning("ignoring non-finite timeline time %r", t)
-            return
-        self._time = float(t)
-        self.timeline.set_time(self._time)
-        if self._displayed is not None:
-            self.timeline.set_readout(format_readout(self._displayed, self._time))
-        for panel in self.panels:
-            panel.set_time(self._time)
-        self._render_field()
+        if self._move_to(t):
+            self._update_panels()
+            self._render_field()
 
     def current_analysis(self) -> FlightAnalysis | None:
         """Result for the current (document, simulation, mode, steady condition), or None if not computed."""
@@ -546,21 +575,80 @@ class MainWindow(QMainWindow):
 
     def _show_no_analysis(self, message: str) -> None:
         self._displayed = None
+        self._frames.clear()
+        self._frames_status.setText("")
         for panel in self.panels:
             panel.show_analysis(None)
         self.timeline.hide()
         self._steady_box.setEnabled(self._document is None or self._sim_index() is None)
         self.flow_view.show_message(message)
 
+    def _move_to(self, t: float) -> bool:
+        """Set the current time, slider and readout (False for a non-finite time, which is ignored)."""
+        if not math.isfinite(t):
+            logger.warning("ignoring non-finite timeline time %r", t)
+            return False
+        self._time = float(t)
+        self.timeline.set_time(self._time)
+        if self._displayed is not None:
+            self.timeline.set_readout(format_readout(self._displayed, self._time))
+        return True
+
+    def _update_panels(self) -> None:
+        for panel in self.panels:
+            panel.set_time(self._time)
+
+    def _on_timeline_moved(self, t: float) -> None:
+        """Slider drag or Play tick: a ready frame is shown at once and the tabs catch up when the motion pauses;
+        without a ready frame the field is drawn live once the slider settles."""
+        if not self._frames.has_frame(t):
+            self._slider_timer.start()
+            return
+        self._move_to(t)
+        self._render_field()
+        self._panel_timer.start()
+
     def _render_field(self, *_args) -> None:
+        """Show the field at the current time: the pre-rendered frame when it is ready, else a live drawing."""
         analysis = self._displayed
         if analysis is None or not analysis.keyframes:
             return
         try:
-            self.flow_view.show_field(field_request(analysis, self._time, self._quantity()))
+            quantity = self._quantity()
+            scale = self._flight_scale(analysis, quantity) if self._lock_scale_box.isChecked() else None
+            request = field_request(analysis, self._time, quantity, scale)
+            image = self._frame_for(analysis, request)
+            if image is not None:
+                self.flow_view.show_frame(image, request)
+            else:
+                self.flow_view.show_field(request)
         except Exception as error:  # noqa: BLE001 - a drawing bug must not take the window down
             logger.exception("could not draw the flow field")
             self.flow_view.show_message(f"Could not draw the flow field: {error}")
+
+    def _frame_for(self, analysis: FlightAnalysis, request: FieldRequest) -> QImage | None:
+        """The cached frame for the current time, (re)starting the frame build when the look has changed."""
+        if self._smooth_box.isChecked() and self.flow_view.isVisible():
+            self._frames.build(analysis, self.flow_view.frame_style(request.quantity, request.scale))
+        else:
+            self._frames.clear()
+        if self._frames.total() == 0:
+            self._frames_status.setText("")
+        return self._frames.frame_at(self._time)
+
+    def _on_frames_progress(self, done: int, total: int) -> None:
+        if done < total:
+            self._frames_status.setText(f"Pre-rendering frames for smooth playback: {done}/{total}…")
+        else:
+            self._frames_status.setText(f"All {total} frames ready: scrubbing and Play are smooth.")
+
+    def _flight_scale(self, analysis: FlightAnalysis, quantity: str) -> ColourScale | None:
+        """Flight-wide colour limits of the displayed analysis, computed once per quantity and remembered."""
+        if self._scale_cache_owner is not analysis:
+            self._scale_cache_owner, self._scale_cache = analysis, {}
+        if quantity not in self._scale_cache:
+            self._scale_cache[quantity] = flight_scale(analysis, quantity)
+        return self._scale_cache[quantity]
 
     # ------------------------------------------------------------------ menu actions
 
@@ -598,6 +686,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
         """Cancel the run and wait for the worker; if it is still busy, hide now and close when it finishes."""
         self.timeline.stop()
+        self._frames.clear()
         if self._runs.shutdown(self.CLOSE_WAIT_MS):
             event.accept()
             return
@@ -605,16 +694,3 @@ class MainWindow(QMainWindow):
         self._close_when_idle = True
         self.hide()
         event.ignore()
-
-
-def field_request(analysis: FlightAnalysis, t: float, quantity: str) -> FieldRequest:
-    """Keyframe and display condition for time t (steady and outside-ascent times show the result as solved)."""
-    if analysis.steady or analysis.flight is None:
-        return FieldRequest(analysis.keyframes[0], quantity, None)
-    keyframe = analysis.keyframe_at(t)
-    if keyframe is None:
-        nearest = min(analysis.keyframes, key=lambda result: abs(result.condition.time - t))
-        return FieldRequest(nearest, quantity, None)
-    from orkcfd.pipeline.sampling import flow_condition_at  # noqa: PLC0415
-
-    return FieldRequest(keyframe, quantity, flow_condition_at(analysis.flight, t, analysis.flight.burnout_time))

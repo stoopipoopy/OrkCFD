@@ -388,7 +388,7 @@ def _create_window():
     from orkcfd.gui.main_window import MainWindow, ensure_offscreen_fonts  # noqa: PLC0415
     ensure_offscreen_fonts()   # offscreen Qt on Windows needs a font dir, set before the font database loads
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    return app, MainWindow()
+    return app, MainWindow(frame_renderer=None)  # screenshots draw live; no background frames
 
 
 def main(argv: Sequence[str] | None = None) -> int:

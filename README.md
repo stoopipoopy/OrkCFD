@@ -16,6 +16,10 @@ What it shows:
   or Pa, local Mach) is shown at every point from launch to apogee. Two modes, switchable in the GUI:
   **2D axisymmetric** (fast, fine grid) and **full 3D** (body + fins; the fins appear in the field, including a
   cross-flow slice through the fins).
+* **Smooth playback**: after a run, all 200 frames of the ascent are rendered once in background processes
+  (progress under the Run button), so scrubbing and Play just show images. Colours can be locked to one scale for
+  the whole flight, so a colour means the same value at every moment. Untick "Smooth playback" to draw each moment
+  live (needed for the pan/zoom toolbar).
 * **Drag**: CFD drag coefficient and drag force over the flight, with friction / pressure / base / fin breakdown,
   next to OpenRocket's simulated Cd and the difference.
 * **Body distributions**: surface pressure coefficient, edge velocity, skin friction, boundary-layer displacement

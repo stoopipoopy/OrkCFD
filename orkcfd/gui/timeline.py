@@ -11,7 +11,7 @@ from orkcfd.model import COL_ALTITUDE, COL_MACH, COL_VELOCITY, FlightAnalysis, F
 
 SLIDER_STEPS = 2000
 PLAY_INTERVAL_MS = 40
-PLAY_STEPS_PER_FLIGHT = 600
+PLAY_STEPS_PER_FLIGHT = 200          # Play ticks over the ascent; matches frame_cache.FRAME_COUNT
 EVENT_LABELS = {"liftoff": "liftoff", "launchrod": "rod", "burnout": "burnout", "apogee": "apogee",
                 "ejectioncharge": "ejection", "recoverydevicedeployment": "deploy", "groundhit": "ground"}
 LABEL_PRIORITY = ("burnout", "apogee", "liftoff", "launchrod", "ejectioncharge", "recoverydevicedeployment",

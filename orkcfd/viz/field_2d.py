@@ -16,13 +16,15 @@ from orkcfd.viz import style
 from orkcfd.viz.field_common import (
     FieldView, crop_slice, field_values, mirror_half_plane, rescaled_view, zoom_limits,
 )
+from orkcfd.viz.flight_scale import ColourScale
 
 logger = logging.getLogger(__name__)
 
 
 def draw_field_2d(fig, result: FlowResult, quantity: str, display: FlowCondition | None = None,
-                  zoom: str = "full") -> None:
-    """Filled contours mirrored to ±r, streamlines, grey body, hatched modelled wake and dashed fin outlines."""
+                  zoom: str = "full", scale: ColourScale | None = None) -> None:
+    """Filled contours mirrored to ±r, streamlines, grey body, hatched modelled wake and dashed fin outlines.
+    `scale` locks the colour limits (e.g. to the whole flight); None fits them to this frame."""
     quantity_style = style.get_quantity(quantity)
     fig.clear()
     fig.set_facecolor(style.FIGURE_FACE)
@@ -36,7 +38,7 @@ def draw_field_2d(fig, result: FlowResult, quantity: str, display: FlowCondition
     field = mirror_half_plane(meridional)
     xlim, ylim = zoom_limits(field, result.wake, zoom)
     field = crop_slice(field, xlim, ylim)
-    colouring = make_colouring(quantity_style, [field], view.condition, view.greyed)
+    colouring = make_colouring(quantity_style, [field], view.condition, view.greyed, scale)
     mappable = draw_scalar(ax, field, colouring, view.greyed)
     draw_streamlines(ax, field, quantity_style.streamline_colour, view.greyed)
     draw_solids(ax, field, fins_in_flow=False)
@@ -48,11 +50,14 @@ def draw_field_2d(fig, result: FlowResult, quantity: str, display: FlowCondition
     ax.set_title(view.title, fontsize=10, loc="left")
     if view.greyed:
         draw_greyed_overlay(ax)
-    style.figure_note(fig, field_note(quantity_style))
+    style.figure_note(fig, field_note(quantity_style, scale))
 
 
-def field_note(quantity: style.Quantity) -> str:
-    """Method caption, plus the scaling note when a normalised colorbar axis is shown."""
+def field_note(quantity: style.Quantity, scale: ColourScale | None = None) -> str:
+    """Method caption, plus a note on how the colours scale: locked to the flight, or per frame (then compare the
+    normalised colorbar axis across times)."""
+    if scale is not None:
+        return f"{style.METHOD_NOTE}\n{style.LOCKED_SCALE_NOTE}"
     return f"{style.METHOD_NOTE}\n{style.SCALING_NOTE}" if quantity.reference else style.METHOD_NOTE
 
 
@@ -69,10 +74,14 @@ class Colouring:
     data_range: tuple[float, float]
 
 
-def make_colouring(quantity: style.Quantity, slices, condition: FlowCondition, greyed: bool) -> Colouring:
+def make_colouring(quantity: style.Quantity, slices, condition: FlowCondition, greyed: bool,
+                   scale: ColourScale | None = None) -> Colouring:
     offset = quantity.offset(condition)
     value_sets = [field_values(s, quantity.field_attr, offset).compressed() for s in slices]
-    norm = style.colour_norm(value_sets, quantity.display_centre(condition))
+    if scale is not None:
+        norm = scale.field_norm()
+    else:
+        norm = style.colour_norm(value_sets, quantity.display_centre(condition))
     values = np.concatenate(value_sets) if value_sets else np.zeros(0)
     data_range = (float(values.min()), float(values.max())) if values.size else (np.nan, np.nan)
     return Colouring(quantity, norm, style.GREYED_CMAP if greyed else quantity.cmap, offset, condition, data_range)
