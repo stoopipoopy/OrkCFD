@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orkcfd"
+dynamic = ["version"]
+description = "Panel-method CFD with boundary-layer coupling for OpenRocket .ork designs, with a desktop GUI."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "matplotlib>=3.9",
+    "PySide6>=6.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+openrocket = ["jpype1>=1.5"]
+
+[project.scripts]
+orkcfd = "orkcfd.gui.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "orkcfd.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["orkcfd*"]
+
+[tool.setuptools.package-data]
+orkcfd = ["data/motors/*.eng"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: long-running tests (3D solver, full analyses)",
+    "gui: tests that need Qt (run offscreen)",
+    "openrocket: tests that need OpenRocket 24.12+ and JPype (auto-skipped when absent)",
+]

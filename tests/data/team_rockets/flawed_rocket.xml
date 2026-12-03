@@ -1,0 +1,254 @@
+<?xml version='1.0' encoding='utf-8'?>
+<openrocket version="1.10" creator="OrkCFD team (hand-authored)">
+  <!--
+    OrkCFD team-made DELIBERATELY FLAWED test rocket (source of tests/data/flawed_rocket.ork).
+    Rebuild with: .venv\Scripts\python scripts\make_test_rockets.py   (zips this file, simulates it in OpenRocket)
+    Same airframe as sound_rocket.xml (ogive nose 0.15 m, 0.80 m x r 0.0287 m tube, 29 mm mount, AeroTech HP-H135W),
+    but with these intentional design flaws:
+      (a) undersized fins (root 0.12, tip 0.05, span 0.06) moved 0.085 m forward of the tube end
+          => OpenRocket minimum ascent margin 0.3-0.8 cal after rod exit (STABILITY_LOW);
+      (b) 0.70 kg ballast placed at the rocket CG (margin nearly unchanged)
+          => 1.26 kg launch mass, rail exit < 15 m/s off a 1.0 m rod (RAIL_EXIT_SLOW);
+      (c) fins are 1.0 mm balsa => flutter speed far below max velocity (FIN_FLUTTER);
+      (d) abrupt aft transition 0.0287 -> 0.016 m over 0.015 m (half-angle ~41 deg)
+          => boattail separation, wake starts at the boattail (FLOW_SEPARATION).
+    It still flies sensibly in OpenRocket: positive margin, apogee after burnout, ejection after apogee.
+  -->
+  <rocket>
+    <name>OrkCFD Flawed Rocket</name>
+    <id>0c0f5e10-f1a3-4ed0-9a20-000000000000</id>
+    <axialoffset method="absolute">0.0</axialoffset>
+    <position type="absolute">0.0</position>
+    <designer>OrkCFD test suite</designer>
+    <designtype>original</designtype>
+    <motorconfiguration configid="5f1c2a3b-0d4e-4a6f-9b7c-8e2d1f0a3b4c" default="true">
+      <stage number="0" active="true"/>
+    </motorconfiguration>
+    <referencetype>maximum</referencetype>
+    <subcomponents>
+      <stage>
+        <name>Sustainer</name>
+        <id>0c0f5e10-f1a3-4ed0-9a20-000000000001</id>
+        <subcomponents>
+          <nosecone>
+            <name>Nose Cone</name>
+            <id>0c0f5e10-f1a3-4ed0-9a20-000000000002</id>
+            <finish>normal</finish>
+            <material type="bulk" density="1250.0" group="Plastics">PLA - 100% infill</material>
+            <length>0.15</length>
+            <thickness>0.002</thickness>
+            <shape>ogive</shape>
+            <shapeclipped>true</shapeclipped>
+            <shapeparameter>1.0</shapeparameter>
+            <aftradius>auto</aftradius>
+            <aftshoulderradius>0.0272</aftshoulderradius>
+            <aftshoulderlength>0.05</aftshoulderlength>
+            <aftshoulderthickness>0.002</aftshoulderthickness>
+            <aftshouldercapped>true</aftshouldercapped>
+            <isflipped>false</isflipped>
+          </nosecone>
+          <bodytube>
+            <name>Body Tube</name>
+            <id>0c0f5e10-f1a3-4ed0-9a20-000000000003</id>
+            <finish>normal</finish>
+            <material type="bulk" density="855.2" group="Other">Paper, kraft glassine, LOC tube avg</material>
+            <length>0.8</length>
+            <thickness>0.0015</thickness>
+            <radius>0.0287</radius>
+            <subcomponents>
+              <innertube>
+                <name>Motor Mount</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000004</id>
+                <axialoffset method="bottom">0.0</axialoffset>
+                <position type="bottom">0.0</position>
+                <material type="bulk" density="855.2" group="Other">Paper, kraft glassine, LOC tube avg</material>
+                <length>0.23</length>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <outerradius>0.015367</outerradius>
+                <thickness>0.000889</thickness>
+                <clusterconfiguration>single</clusterconfiguration>
+                <clusterscale>1.0</clusterscale>
+                <clusterrotation>0.0</clusterrotation>
+                <motormount>
+                  <ignitionevent>automatic</ignitionevent>
+                  <ignitiondelay>0.0</ignitiondelay>
+                  <overhang>0.01</overhang>
+                  <motor configid="5f1c2a3b-0d4e-4a6f-9b7c-8e2d1f0a3b4c">
+                    <type>single</type>
+                    <manufacturer>AeroTech</manufacturer>
+                    <digest>0785cbf2719ece7dd735704543ae350e</digest>
+                    <designation>HP-H135W</designation>
+                    <diameter>0.029</diameter>
+                    <length>0.216</length>
+                    <delay>10.0</delay>
+                  </motor>
+                  <ignitionconfiguration configid="5f1c2a3b-0d4e-4a6f-9b7c-8e2d1f0a3b4c">
+                    <ignitionevent>automatic</ignitionevent>
+                    <ignitiondelay>0.0</ignitiondelay>
+                  </ignitionconfiguration>
+                </motormount>
+              </innertube>
+
+              <trapezoidfinset>
+                <name>Thin Balsa Fins</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000005</id>
+                <instancecount>4</instancecount>
+                <fincount>4</fincount>
+                <radiusoffset method="surface">0.0</radiusoffset>
+                <angleoffset method="relative">0.0</angleoffset>
+                <rotation>0.0</rotation>
+                <axialoffset method="bottom">-0.085</axialoffset>
+                <position type="bottom">-0.085</position>
+                <finish>normal</finish>
+                <material type="bulk" density="170.0" group="Woods">Balsa</material>
+                <thickness>0.001</thickness>
+                <crosssection>square</crosssection>
+                <cant>0.0</cant>
+                <tabheight>0.0</tabheight>
+                <tablength>0.0</tablength>
+                <tabposition relativeto="front">0.0</tabposition>
+                <filletradius>0.0</filletradius>
+                <filletmaterial type="bulk" density="680.0" group="PaperProducts">Cardboard</filletmaterial>
+                <rootchord>0.12</rootchord>
+                <tipchord>0.05</tipchord>
+                <sweeplength>0.06</sweeplength>
+                <height>0.06</height>
+              </trapezoidfinset>
+
+              <centeringring>
+                <name>Forward Centering Ring</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000006</id>
+                <instancecount>1</instancecount>
+                <instanceseparation>0.0</instanceseparation>
+                <axialoffset method="bottom">-0.22</axialoffset>
+                <position type="bottom">-0.22</position>
+                <material type="bulk" density="630.0" group="Woods">Plywood (birch)</material>
+                <length>0.005</length>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <outerradius>auto</outerradius>
+                <innerradius>auto</innerradius>
+              </centeringring>
+              <centeringring>
+                <name>Aft Centering Ring</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000007</id>
+                <instancecount>1</instancecount>
+                <instanceseparation>0.0</instanceseparation>
+                <axialoffset method="bottom">0.0</axialoffset>
+                <position type="bottom">0.0</position>
+                <material type="bulk" density="630.0" group="Woods">Plywood (birch)</material>
+                <length>0.005</length>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <outerradius>auto</outerradius>
+                <innerradius>auto</innerradius>
+              </centeringring>
+              <shockcord>
+                <name>Shock Cord</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000008</id>
+                <axialoffset method="top">0.06</axialoffset>
+                <position type="top">0.06</position>
+                <packedlength>0.025</packedlength>
+                <packedradius>auto</packedradius>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <cordlength>3.0</cordlength>
+                <material type="line" density="0.008" group="ThreadsLines">Elastic cord (flat 12 mm, 1/2 in)</material>
+              </shockcord>
+
+              <masscomponent>
+                <name>Ballast at CG</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000009</id>
+                <axialoffset method="top">0.43</axialoffset>
+                <position type="top">0.43</position>
+                <packedlength>0.03</packedlength>
+                <packedradius>0.02</packedradius>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <mass>0.7</mass>
+                <masscomponenttype>masscomponent</masscomponenttype>
+              </masscomponent>
+
+              <parachute>
+                <name>Parachute</name>
+                <id>0c0f5e10-f1a3-4ed0-9a20-000000000011</id>
+                <axialoffset method="top">0.10</axialoffset>
+                <position type="top">0.10</position>
+                <packedlength>0.04</packedlength>
+                <packedradius>auto</packedradius>
+                <radialposition>0.0</radialposition>
+                <radialdirection>0.0</radialdirection>
+                <cd>auto</cd>
+                <material type="surface" density="0.0589" group="Other">Nylon fabric, ripstop, 1.9 oz actual</material>
+                <deployevent>ejection</deployevent>
+                <deployaltitude>200.0</deployaltitude>
+                <deploydelay>0.0</deploydelay>
+                <diameter>0.7</diameter>
+                <linecount>8</linecount>
+                <linelength>0.7</linelength>
+                <linematerial type="line" density="0.0016" group="Other">Nylon Paracord, 110 lb, 1/16 in. dia.</linematerial>
+              </parachute>
+            </subcomponents>
+          </bodytube>
+
+          <transition>
+            <name>Boattail</name>
+            <id>0c0f5e10-f1a3-4ed0-9a20-000000000010</id>
+            <finish>normal</finish>
+            <material type="bulk" density="1250.0" group="Plastics">PLA - 100% infill</material>
+            <length>0.015</length>
+            <thickness>0.002</thickness>
+            <shape>conical</shape>
+            <shapeclipped>true</shapeclipped>
+            <shapeparameter>0.0</shapeparameter>
+            <foreradius>auto</foreradius>
+            <aftradius>0.016</aftradius>
+            <foreshoulderradius>0.0272</foreshoulderradius>
+            <foreshoulderlength>0.02</foreshoulderlength>
+            <foreshoulderthickness>0.002</foreshoulderthickness>
+            <foreshouldercapped>false</foreshouldercapped>
+            <aftshoulderradius>0.0</aftshoulderradius>
+            <aftshoulderlength>0.0</aftshoulderlength>
+            <aftshoulderthickness>0.0</aftshoulderthickness>
+            <aftshouldercapped>false</aftshouldercapped>
+          </transition>
+
+        </subcomponents>
+      </stage>
+    </subcomponents>
+  </rocket>
+  <simulations>
+    <simulation status="notsimulated">
+      <name>Simulation 1</name>
+      <simulator>RK4Simulator</simulator>
+      <calculator>BarrowmanCalculator</calculator>
+      <conditions>
+        <configid>5f1c2a3b-0d4e-4a6f-9b7c-8e2d1f0a3b4c</configid>
+        <launchrodlength>1.0</launchrodlength>
+        <launchintowind>true</launchintowind>
+        <launchrodangle>0.0</launchrodangle>
+        <launchroddirection>90.0</launchroddirection>
+        <windaverage>1.0</windaverage>
+        <windturbulence>0.1</windturbulence>
+        <winddirection>1.5707963267948966</winddirection>
+        <wind model="average">
+          <speed>1.0</speed>
+          <direction>1.5707963267948966</direction>
+          <standarddeviation>0.1</standarddeviation>
+        </wind>
+        <wind model="multilevel" altituderef="msl">
+          <windlevel altitude="0.0" speed="1.0" direction="1.5707963267948966" standarddeviation="0.1"/>
+        </wind>
+        <windmodeltype>Average</windmodeltype>
+        <launchaltitude>0.0</launchaltitude>
+        <launchlatitude>28.61</launchlatitude>
+        <launchlongitude>-80.6</launchlongitude>
+        <geodeticmethod>spherical</geodeticmethod>
+        <atmosphere model="isa"/>
+        <timestep>0.05</timestep>
+        <maxtime>1200.0</maxtime>
+      </conditions>
+    </simulation>
+  </simulations>
+</openrocket>
